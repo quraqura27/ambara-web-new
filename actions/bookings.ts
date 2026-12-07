@@ -6,6 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { validateBookingDirectoryAddresses } from "@/lib/bookings/address-directory-server";
 import { resolveAirportByIata } from "@/lib/airports/core";
 import { requireBookingClient, requireBookingStaff } from "@/lib/bookings/auth";
 import {
@@ -59,6 +60,19 @@ export async function submitAirBooking(
   if (submitted) redirect(`/client-bookings/${locale}/${submitted.trackingNumber}`);
   const { data, fields } = parseBookingForm(form);
   if (Object.keys(fields).length) return { error: "fields", fields };
+  try {
+    const [pickup, delivery] = await validateBookingDirectoryAddresses(data.pickup, data.delivery);
+    if (!pickup || !delivery) {
+      return { error: "fields", fields: {
+        ...(!pickup ? { pickupCity: "invalid" } : {}),
+        ...(!delivery ? { deliveryCity: "invalid" } : {}),
+      } };
+    }
+    data.pickup = pickup;
+    data.delivery = delivery;
+  } catch {
+    return { error: "save" };
+  }
 
   // An untouched file input can arrive as an empty multipart blob.
   const files = form.getAll("attachments").filter((value): value is File => (

@@ -1,3 +1,5 @@
+import countryDirectoryCodes from "./country-codes.json" with { type: "json" };
+
 export const bookingStatuses = ["submitted", "in_review", "confirmed", "rejected"] as const;
 export type BookingStatus = (typeof bookingStatuses)[number];
 export type BookingLanguage = "en" | "id";
@@ -12,21 +14,18 @@ export type BookingAddress = {
   phone: string;
   address: string;
   city: string;
+  province?: string;
+  district?: string;
+  provinceId?: string;
+  cityId?: string;
+  districtId?: string;
   countryCode: string;
   postalCode: string;
 };
 
 export type BookingDimensions = { length: number; width: number; height: number };
 
-const countryCodes = new Set(
-  ("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ " +
-    "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR " +
-    "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP " +
-    "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS " +
-    "MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS " +
-    "RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ " +
-    "UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" "),
-);
+const countryCodes = new Set(countryDirectoryCodes);
 const countryNames = {
   en: new Intl.DisplayNames("en", { type: "region" }),
   id: new Intl.DisplayNames("id", { type: "region" }),
@@ -46,11 +45,20 @@ export function bookingCountryOptions(language: BookingLanguage) {
 }
 
 export function bookingAddressText(address: BookingAddress, language: BookingLanguage = "en") {
-  return [address.address, address.city, address.postalCode, bookingCountryName(address.countryCode, language)].filter(Boolean).join(", ");
+  return [
+    address.address, address.district, address.city, address.province, address.postalCode, bookingCountryName(address.countryCode, language),
+  ].filter(Boolean).join(", ");
 }
 
 export function normalizeBookingCity(city: string) {
   return city.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function bookingAirportCityKeys(address: BookingAddress) {
+  const city = normalizeBookingCity(address.city);
+  if (address.countryCode !== "ID") return [city];
+  const locality = city.replace(/^(?:kabupaten|kota)(?: administrasi)?\s+/, "");
+  return Array.from(new Set([city, locality, ...(address.cityId?.startsWith("31.") ? ["jakarta"] : [])]));
 }
 
 export function isBookingUuid(value: string) {
@@ -113,6 +121,11 @@ export function parseBookingForm(form: FormData) {
     return {
       name: field(`${prefix}Name`, 120),
       city: field(`${prefix}City`, 100),
+      province: field(`${prefix}Province`, 100, false) || undefined,
+      district: field(`${prefix}District`, 100, false) || undefined,
+      provinceId: field(`${prefix}ProvinceId`, 32, false) || undefined,
+      cityId: field(`${prefix}CityId`, 32, false) || undefined,
+      districtId: field(`${prefix}DistrictId`, 32, false) || undefined,
       address: field(`${prefix}Address`, 500),
       countryCode,
       phone,

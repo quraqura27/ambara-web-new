@@ -4,12 +4,13 @@ import { useActionState, useState, type ChangeEvent } from "react";
 
 import { submitAirBooking } from "@/actions/bookings";
 import { bookingCargoLabels, maxBookingPieces, type BookingLanguage } from "@/lib/bookings/core";
+import { BookingAddressFields } from "./booking-address-fields";
 import { bookingButtonClass, bookingInputClass, bookingPanelClass } from "./styles";
 
 const copy = {
   en: {
-    pickup: "Pickup address", delivery: "Delivery address", name: "Contact name", phone: "Phone number", address: "Street address",
-    city: "City", country: "Country", postal: "Postal code (if applicable)", cargo: "Cargo details", ready: "Cargo ready date",
+    pickup: "Pickup address", delivery: "Delivery address", name: "Contact name", phone: "Phone number",
+    cargo: "Cargo details", ready: "Cargo ready date",
     commodity: "Commodity", kind: "Cargo type", pieces: "Total pieces", weight: "Total gross weight (kg)", dimensions: "Dimensions per piece (cm)",
     length: "Length", width: "Width", height: "Height", instructions: "Handling instructions (optional)",
     files: "Attachments (optional)", fileHint: "PDF, JPEG or PNG. Up to 3 files, 4 MB combined.",
@@ -17,8 +18,8 @@ const copy = {
     badFiles: "Check the file types, file count, and total size.", failed: "Booking could not be saved. Try again.",
   },
   id: {
-    pickup: "Alamat pickup", delivery: "Alamat tujuan", name: "Nama kontak", phone: "Nomor telepon", address: "Alamat lengkap",
-    city: "Kota", country: "Negara", postal: "Kode pos (jika ada)", cargo: "Detail kargo", ready: "Tanggal kargo siap",
+    pickup: "Alamat pickup", delivery: "Alamat tujuan", name: "Nama kontak", phone: "Nomor telepon",
+    cargo: "Detail kargo", ready: "Tanggal kargo siap",
     commodity: "Komoditas", kind: "Jenis kargo", pieces: "Total koli", weight: "Total berat kotor (kg)", dimensions: "Dimensi per koli (cm)",
     length: "Panjang", width: "Lebar", height: "Tinggi", instructions: "Instruksi penanganan (opsional)",
     files: "Lampiran (opsional)", fileHint: "PDF, JPEG atau PNG. Maksimal 3 file dengan total 4 MB.",
@@ -34,7 +35,7 @@ export function ClientBookingForm({ language, submissionKey, countries }: {
 }) {
   const t = copy[language];
   const [state, action, pending] = useActionState(submitAirBooking.bind(null, language), {});
-  const [values, setValues] = useState<Record<string, string>>({ pickupCountry: "ID", deliveryCountry: "ID", cargoType: "general" });
+  const [values, setValues] = useState<Record<string, string>>({ cargoType: "general" });
 
   function inputProps(name: string) {
     const invalid = Boolean(state.fields?.[name]);
@@ -66,19 +67,18 @@ export function ClientBookingForm({ language, submissionKey, countries }: {
         {(["pickup", "delivery"] as const).map((part) => (
           <fieldset className={`${bookingPanelClass} grid gap-3 sm:grid-cols-2`} key={part}>
             <legend className="px-2 font-semibold">{t[part]}</legend>
+            <BookingAddressFields part={part} language={language} countries={countries} errors={state.fields} />
             {field(`${part}Name`, t.name, { maxLength: 120 })}
             {field(`${part}Phone`, t.phone, { maxLength: 35, type: "tel" })}
-            <label className="grid gap-1.5 text-sm text-slate-200 sm:col-span-2">
-              <span>{t.address}</span><textarea {...inputProps(`${part}Address`)} rows={2} maxLength={500} required />
-            </label>
-            {field(`${part}City`, t.city, { maxLength: 100 })}
-            <label className="grid gap-1.5 text-sm text-slate-200">
-              <span>{t.country}</span><select {...inputProps(`${part}Country`)} required>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select>
-            </label>
-            {field(`${part}PostalCode`, t.postal, { maxLength: 16, required: false })}
           </fieldset>
         ))}
       </div>
+      <p className="text-xs text-slate-400">
+        {language === "id" ? "Data referensi wilayah: " : "Address reference data: "}
+        <a className="underline" href="https://www.geonames.org/">GeoNames</a>
+        {" · "}
+        <a className="underline" href="https://github.com/cahyadsn/wilayah">cahya dsn / Wilayah</a>
+      </p>
       <fieldset className={`${bookingPanelClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-3`}>
         <legend className="px-2 font-semibold">{t.cargo}</legend>
         {field("readyDate", t.ready, { type: "date" })}
