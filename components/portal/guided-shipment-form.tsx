@@ -31,6 +31,7 @@ type CustomerOption = {
 };
 
 type GuidedShipmentFormProps = {
+  bookingContext?: { id: string; revision: number; internationalPostalCode: boolean };
   copyNotice?: string;
   customers: CustomerOption[];
   idempotencyKey: string;
@@ -166,20 +167,21 @@ function Field({
 }
 
 export function GuidedShipmentForm({
+  bookingContext,
   copyNotice,
   customers,
   idempotencyKey,
   initialValues: providedInitialValues,
   locations,
 }: GuidedShipmentFormProps) {
-  const [state, action, pending] = useActionState(createGuidedShipment, initialActionState);
+  const [state, action, pending] = useActionState(createGuidedShipment.bind(null, bookingContext ?? null), initialActionState);
   const [values, setValues] = useState<Record<string, string>>({
     ...initialValues,
     ...providedInitialValues,
     idempotencyKey,
   });
   const [customerSearch, setCustomerSearch] = useState("");
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(Boolean(bookingContext));
   const [chargeLines, setChargeLines] = useState<EditableChargeLine[]>(() => [editableChargeLine()]);
   const mawbRouteDefaultsRef = useRef<Record<(typeof mawbDefaultedRouteFields)[number], string>>({
     destination: "",
@@ -443,6 +445,13 @@ export function GuidedShipmentForm({
         </div>
       ) : null}
 
+      {bookingContext ? (
+        <Card className="space-y-2 p-5 sm:p-6">
+          <h2 className="text-lg font-bold">Booking {values.trackingNumber}</h2>
+          <p className="text-slate-300">{customerDisplay ?? `Customer #${values.customerId}`} · Door to Door · {values.originIata} → {values.destinationIata}</p>
+          <a className="text-sm text-blue-300 underline" href={`/bookings/${bookingContext.id}`}>Back to booking to change airports or piece count</a>
+        </Card>
+      ) : (
       <Card className="space-y-6 p-5 sm:p-6">
         <div>
           <h2 className="text-lg font-bold">Service and customer</h2>
@@ -626,6 +635,8 @@ export function GuidedShipmentForm({
           </div>
         </div>
       </Card>
+      )}
+
 
       <Card className="space-y-6 p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -672,6 +683,7 @@ export function GuidedShipmentForm({
                   <input
                     checked={values.departureIataDifferent === "yes"}
                     name="departureIataDifferent"
+                    disabled={Boolean(bookingContext)}
                     onChange={(event) => update("departureIataDifferent", event.target.checked ? "yes" : "")}
                     type="checkbox"
                     value="yes"
@@ -686,6 +698,7 @@ export function GuidedShipmentForm({
                     list="airport-iata-options"
                     maxLength={3}
                     name="originIata"
+                    readOnly={Boolean(bookingContext)}
                     onChange={(event) => update("originIata", event.target.value)}
                     value={values.originIata}
                   />
@@ -703,6 +716,7 @@ export function GuidedShipmentForm({
                   list="airport-iata-options"
                   maxLength={3}
                   name="destinationIata"
+                  readOnly={Boolean(bookingContext)}
                   onChange={(event) => update("destinationIata", event.target.value)}
                   value={values.destinationIata}
                 />
@@ -1000,7 +1014,7 @@ export function GuidedShipmentForm({
           </Field>
           <Field
             error={fieldErrors.receiverPhone}
-            helper="Indonesian numbers are normalized to +62."
+            helper={bookingContext ? "Include the country code for international numbers." : "Indonesian numbers are normalized to +62."}
             label={doorDelivery ? "Receiver phone" : "Consignee contact"}
           >
             <Input
@@ -1017,8 +1031,8 @@ export function GuidedShipmentForm({
               ) : null}
               <Field error={fieldErrors.postalCode} label="Postal code">
                 <Input
-                  inputMode="numeric"
-                  maxLength={5}
+                  inputMode={bookingContext?.internationalPostalCode ? "text" : "numeric"}
+                  maxLength={bookingContext?.internationalPostalCode ? 16 : 5}
                   name="postalCode"
                   onChange={(event) => update("postalCode", event.target.value)}
                   value={values.postalCode}
@@ -1107,6 +1121,7 @@ export function GuidedShipmentForm({
             <Input
               min="1"
               name="pieces"
+              readOnly={Boolean(bookingContext)}
               onChange={(event) => update("pieces", event.target.value)}
               type="number"
               value={values.pieces}
@@ -1191,9 +1206,11 @@ export function GuidedShipmentForm({
             <Field label="Customer reference">
               <Input name="customerReference" onChange={(event) => update("customerReference", event.target.value)} value={values.customerReference} />
             </Field>
-            <Field error={fieldErrors.trackingNumber} helper="Leave blank to generate automatically." label="Manual tracking number">
-              <Input name="trackingNumber" onChange={(event) => update("trackingNumber", event.target.value)} value={values.trackingNumber} />
-            </Field>
+            {bookingContext ? null : (
+              <Field error={fieldErrors.trackingNumber} helper="Leave blank to generate automatically." label="Manual tracking number">
+                <Input name="trackingNumber" onChange={(event) => update("trackingNumber", event.target.value)} value={values.trackingNumber} />
+              </Field>
+            )}
             <Field label="Internal shipment title">
               <Input name="title" onChange={(event) => update("title", event.target.value)} value={values.title} />
             </Field>
@@ -1223,6 +1240,10 @@ export function GuidedShipmentForm({
               <textarea className={inputClassName} name="internalNote" onChange={(event) => update("internalNote", event.target.value)} rows={3} value={values.internalNote} />
             </Field>
           </div>
+        ) : bookingContext ? (
+          ["customerReference", "title", "shipperName", "shipperPhone", "shipperAddress", "goodsDescription", "deliveryInstruction", "codAmount", "internalNote"].map((name) => (
+            <input key={name} name={name} type="hidden" value={values[name]} />
+          ))
         ) : null}
       </Card>
 

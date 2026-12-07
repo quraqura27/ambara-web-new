@@ -199,6 +199,7 @@ export function PortalShell({
       label: "Records",
       items: [
         { href: "/shipments", icon: Package, label: "All Shipments", mobileSafe: true },
+        ...(can("shipment:create") ? [{ href: "/bookings", icon: Package, label: "Client Bookings", mobileSafe: true }] : []),
         ...(can("operations:manage")
           ? [{ href: "/operations", icon: ListTodo, label: "Readiness Queue", mobileSafe: true }]
           : []),

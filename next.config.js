@@ -30,6 +30,8 @@ const portalPaths = [
   "/dashboard/:path*",
   "/operations/:path*",
   "/shipments/:path*",
+  "/bookings/:path*",
+  "/client-bookings/:path*",
   "/customers/:path*",
   "/delivery-batches/:path*",
   "/mawbs/:path*",
@@ -56,14 +58,14 @@ const nextConfig = {
         source,
         headers: [{ key: "Content-Security-Policy", value: portalCsp }],
       })),
-      ...["/client", "/client.html", "/en/client", "/en/client.html"].map((source) => ({
+      ...["/client", "/client.html", "/en/client", "/en/client.html", "/id/client", "/id/client.html"].map((source) => ({
         source,
         headers: [{ key: "Content-Security-Policy", value: clientPortalCsp }],
       })),
-      {
-        source: "/api/client-api",
+      ...["/api/client-api", "/client-bookings/:path*", "/api/booking-attachments/:path*"].map((source) => ({
+        source,
         headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }],
-      },
+      })),
     ];
   },
   async redirects() {

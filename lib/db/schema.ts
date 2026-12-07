@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, text, serial, timestamp, uuid, integer, numeric, date, boolean, bigint, bigserial, char, check, index, uniqueIndex, jsonb } from 'drizzle-orm/pg-core';
+import type { BookingAddress, BookingDimensions, BookingStatus } from '@/lib/bookings/core';
+import { pgTable, text, serial, timestamp, uuid, integer, numeric, date, boolean, bigint, bigserial, char, check, index, uniqueIndex, primaryKey, jsonb } from 'drizzle-orm/pg-core';
 
 export const shipments = pgTable('shipments', {
   id: serial('id').primaryKey(),
   trackingNumber: text('tracking_number').notNull(),
+  airBookingId: uuid('air_booking_id').references(() => airBookings.id),
   mawb: text('mawb'),
   awbAirlinePrefix: text('awb_airline_prefix'),
   awbAirlineName: text('awb_airline_name'),
@@ -66,6 +68,9 @@ export const shipments = pgTable('shipments', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 }, (table) => [
+  uniqueIndex('shipments_air_booking_unique_idx').on(table.airBookingId).where(sql`${table.airBookingId} is not null`),
+  index('shipments_normalized_tracking_idx').on(sql`upper(btrim(${table.trackingNumber}))`),
+  index('shipments_normalized_internal_tracking_idx').on(sql`upper(btrim(${table.internalTrackingNo}))`),
   index('idx_shipments_mawb')
     .on(table.mawb)
     .where(sql`${table.mawb} is not null and btrim(${table.mawb}) <> ''`),
@@ -1020,3 +1025,49 @@ export const trackingUpdates = pgTable('tracking_updates', {
   location: text('location'),
   timestamp: timestamp('timestamp').defaultNow().notNull(),
 });
+
+export const airBookingAirports = pgTable('air_booking_airports', {
+  countryCode: text('country_code').notNull(),
+  cityKey: text('city_key').notNull(),
+  city: text('city').notNull(),
+  iata: text('iata').notNull(),
+}, (table) => [primaryKey({ columns: [table.countryCode, table.cityKey] })]);
+
+export const airBookings = pgTable('air_bookings', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  customerId: integer('customer_id').notNull().references(() => customers.id),
+  submissionKey: uuid('submission_key').notNull(),
+  trackingNumber: text('tracking_number').notNull().unique(),
+  status: text('status').$type<BookingStatus>().notNull().default('submitted'),
+  pickup: jsonb('pickup').$type<BookingAddress>().notNull(),
+  delivery: jsonb('delivery').$type<BookingAddress>().notNull(),
+  readyDate: date('ready_date').notNull(),
+  commodity: text('commodity').notNull(),
+  cargoType: text('cargo_type').notNull(),
+  pieces: integer('pieces').notNull(),
+  originalPieces: integer('original_pieces').notNull(),
+  weightKg: numeric('weight_kg').notNull(),
+  dimensionsCm: jsonb('dimensions_cm').$type<BookingDimensions>().notNull(),
+  handlingInstructions: text('handling_instructions'),
+  originIata: text('origin_iata'),
+  destinationIata: text('destination_iata'),
+  rejectionReason: text('rejection_reason'),
+  internalNote: text('internal_note'),
+  revision: integer('revision').notNull().default(1),
+  labelVersion: integer('label_version').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('air_bookings_customer_id_submission_key_key').on(table.customerId, table.submissionKey),
+  index('air_bookings_status_created_idx').on(table.status, table.createdAt.desc()),
+  index('air_bookings_customer_created_idx').on(table.customerId, table.createdAt.desc()),
+]);
+
+export const airBookingAttachments = pgTable('air_booking_attachments', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  bookingId: uuid('booking_id').notNull().references(() => airBookings.id, { onDelete: 'cascade' }),
+  objectKey: text('object_key').notNull().unique(),
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  fileSize: integer('file_size').notNull(),
+}, (table) => [index('air_booking_attachments_booking_idx').on(table.bookingId)]);

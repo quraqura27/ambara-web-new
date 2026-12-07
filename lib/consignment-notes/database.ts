@@ -10,7 +10,7 @@ import {
   type ConsignmentNotePieceViewModel,
 } from "@/lib/consignment-notes/label";
 
-const consignmentNoteShipmentFields = {
+export const consignmentNoteShipmentFields = {
   id: shipments.id,
   trackingNumber: shipments.trackingNumber,
   internalTrackingNo: shipments.internalTrackingNo,
