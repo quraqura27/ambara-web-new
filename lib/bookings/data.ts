@@ -7,7 +7,7 @@ import { consignmentNoteShipmentFields } from "@/lib/consignment-notes/database"
 import { db } from "@/lib/db";
 import { airBookingAirports, airBookingAttachments, airBookings, customers, shipments } from "@/lib/db/schema";
 
-import { bookingAddressText, isBookingTrackingNumber, isBookingUuid, normalizeBookingCity, type BookingAddress, type BookingStatus } from "./core";
+import { bookingAddressText, bookingAirportCityKeys, isBookingTrackingNumber, isBookingUuid, type BookingAddress, type BookingStatus } from "./core";
 
 export type AirBooking = typeof airBookings.$inferSelect;
 
@@ -63,10 +63,11 @@ export async function findBookingAirportSuggestions(pickup: BookingAddress, deli
   const mappings = await db.select().from(airBookingAirports)
     .where(and(
       inArray(airBookingAirports.countryCode, [pickup.countryCode, delivery.countryCode]),
-      inArray(airBookingAirports.cityKey, [normalizeBookingCity(pickup.city), normalizeBookingCity(delivery.city)]),
+      inArray(airBookingAirports.cityKey, Array.from(new Set([...bookingAirportCityKeys(pickup), ...bookingAirportCityKeys(delivery)]))),
     ));
   function airportFor(address: BookingAddress) {
-    return mappings.find((row) => row.countryCode === address.countryCode && row.cityKey === normalizeBookingCity(address.city))?.iata ?? null;
+    const byCityKey = new Map(mappings.filter((row) => row.countryCode === address.countryCode).map((row) => [row.cityKey, row.iata]));
+    return bookingAirportCityKeys(address).map((key) => byCityKey.get(key)).find(Boolean) ?? null;
   }
   return { originIata: airportFor(pickup), destinationIata: airportFor(delivery) };
 }

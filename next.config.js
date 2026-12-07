@@ -46,6 +46,9 @@ const portalPaths = [
 
 const nextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: {
+    "/client-bookings/\\[language\\]/new": ["./public/booking-directory/*.json"],
+  },
   // Support legacy marketing site and consolidated API
   async headers() {
     return [
