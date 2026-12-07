@@ -171,9 +171,16 @@ exports.handler = async (event) => {
       SELECT s.id, s.tracking_number, s.origin, s.destination, s.origin_iata, s.destination_iata,
              s.cargo_type, s.commodity, s.weight_kg, s.total_pcs,
              CASE WHEN s.voided_at IS NOT NULL THEN 'cancelled' ELSE s.status END AS status,
-             s.airline,
-             s.flight_number, s.created_at, s.updated_at
+             coalesce(first_leg.airline_name, s.awb_airline_name) AS airline,
+             first_leg.flight_number, s.created_at, s.updated_at
       FROM shipments s
+      LEFT JOIN LATERAL (
+        SELECT leg.airline_name, leg.flight_number
+        FROM shipment_flight_legs leg
+        WHERE leg.shipment_id = s.id
+        ORDER BY leg.sequence
+        LIMIT 1
+      ) first_leg ON true
       WHERE s.customer_id = ${decoded.id}
       ORDER BY s.created_at DESC
       LIMIT 50
