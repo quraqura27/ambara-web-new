@@ -48,10 +48,25 @@ test("builds one label for a one-piece shipment", () => {
   assert.equal(labels[0]?.trackingNo, "AA26-K6AR-997L");
   assert.equal(labels[0]?.pieceSequence, "1/1");
   assert.equal(labels[0]?.barcodeContent, "AA26-K6AR-997L-001-001");
+  assert.equal(labels[0]?.goodsDescription, "CONSOL");
+  assert.equal(labels[0]?.grossWeight, "92");
   assert.equal(labels[0]?.chargeableWeight, "92");
   assert.equal(labels[0]?.createdDate, "2026-06-04");
   assert.equal(labels[0]?.originIata, "CGK");
   assert.equal(labels[0]?.destinationIata, "SOQ");
+});
+
+test("prints the commodity and declared gross weight when shipment details are optional", () => {
+  const labels = expandShipmentToConsignmentNoteLabels(shipment({
+    goodsDescription: "  ",
+    commodity: "Printer",
+    weightKg: "30.00",
+    chargeableWeight: null,
+  }));
+
+  assert.ok(labels.every((label) => label.goodsDescription === "Printer"));
+  assert.ok(labels.every((label) => label.grossWeight === "30"));
+  assert.ok(labels.every((label) => label.chargeableWeight === null));
 });
 
 test("expands multi-piece shipment into sequential labels", () => {
@@ -116,7 +131,7 @@ test("normalizes pasted and comma-separated tracking IDs", () => {
   );
 });
 
-test("excludes MAWB, status, cargo, weight, notes, sync, and generation fields", () => {
+test("excludes MAWB, status, raw weight, and internal fields", () => {
   const [label] = expandShipmentToConsignmentNoteLabels(shipment());
   assert.ok(label);
 

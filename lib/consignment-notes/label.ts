@@ -21,6 +21,7 @@ export type ConsignmentNoteShipmentSource = {
   goodsDescription?: string | null;
   commodity?: string | null;
   totalPcs?: number | string | null;
+  weightKg?: number | string | null;
   chargeableWeight?: number | string | null;
   createdAt?: Date | string | null;
 };
@@ -42,6 +43,7 @@ export type ConsignmentNoteBaseViewModel = {
   goodsDescription: string | null;
   commodity: string | null;
   totalPcs: number;
+  grossWeight: string | null;
   chargeableWeight: string | null;
   createdDate: string | null;
   publicTrackingUrl: string;
@@ -152,6 +154,7 @@ export function mapShipmentToConsignmentNoteBase(
 ): ConsignmentNoteBaseViewModel {
   const trackingNo = requiredTrackingNo(shipment.internalTrackingNo);
   const totalPcs = positivePieceCount(shipment.totalPcs);
+  const commodity = optionalText(shipment.commodity);
 
   return {
     trackingNo,
@@ -167,9 +170,10 @@ export function mapShipmentToConsignmentNoteBase(
     consigneeName: optionalText(shipment.consigneeName),
     consigneeAddress: optionalText(shipment.consigneeAddress),
     consigneePhone: optionalText(shipment.consigneePhone),
-    goodsDescription: optionalText(shipment.goodsDescription),
-    commodity: optionalText(shipment.commodity),
+    goodsDescription: optionalText(shipment.goodsDescription) ?? commodity,
+    commodity,
     totalPcs,
+    grossWeight: numericDisplay(shipment.weightKg),
     chargeableWeight: numericDisplay(shipment.chargeableWeight),
     createdDate: dateDisplay(shipment.createdAt),
     publicTrackingUrl: buildPublicTrackingUrl(

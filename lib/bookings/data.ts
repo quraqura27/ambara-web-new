@@ -93,6 +93,7 @@ export async function getBookingPrintLabels(booking: AirBooking) {
     consigneePhone: booking.delivery.phone,
     commodity: booking.commodity,
     totalPcs: booking.pieces,
+    weightKg: booking.weightKg,
     createdAt: booking.createdAt,
   });
 }

@@ -320,6 +320,12 @@
   margin-top: 1mm;
 }
 
+.cargoGrid {
+  grid-template-columns: minmax(0, 2fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
 .terms {
   min-height: 5.3mm;
   overflow: hidden;
