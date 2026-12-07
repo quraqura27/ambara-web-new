@@ -73,7 +73,7 @@ AMBARA.getNavbar = (active = '') => {
   </nav>`;
 };
 
-AMBARA.getFooter = () => {
+AMBARA.getFooter = ({ showWhatsApp = true } = {}) => {
   const lang = AMBARA.getLang();
   const base = `/${lang}`;
   const t = {
@@ -96,7 +96,7 @@ AMBARA.getFooter = () => {
       <div class="footer-bottom"><div class="footer-copy">${t.copy}</div><a href="${lang === 'en' ? '/id/' : '/en/'}" style="font-size:0.875rem;color:var(--text-muted)">${lang === 'en' ? 'Bahasa Indonesia' : 'English'}</a></div>
     </div>
   </footer>
-  <a href="https://wa.me/6282125452800" target="_blank" class="whatsapp-fab" aria-label="WhatsApp" data-cta-location="floating_whatsapp" data-service-category="general">WhatsApp</a>`;
+${showWhatsApp ? `<a href="https://wa.me/6282125452800" target="_blank" class="whatsapp-fab" aria-label="WhatsApp" data-cta-location="floating_whatsapp" data-service-category="general">WhatsApp</a>` : ""}`;
 };
 
 (function initHomepageStatsFromPortal() {
