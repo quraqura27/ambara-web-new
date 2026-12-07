@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 
 import { db } from "@/lib/db";
 import {
+  airBookings,
   customers,
   mawbDocuments,
   mawbShipmentLinks,
@@ -14,10 +15,14 @@ import {
   portalAuditLogs,
   portalUxEvents,
   shipmentFlightLegs,
+  shipmentPackages,
   shipments,
   trackingEvents,
   trackingUpdates,
 } from "@/lib/db/schema";
+import { findStaffBooking } from "@/lib/bookings/data";
+import { isBookingPostalCode, isBookingTrackingNumber, normalizeBookingPhone } from "@/lib/bookings/core";
+import { calculateVolumetricWeightKg } from "@/lib/shipments/readiness";
 import { parseFlightLegsJson, resolveAirWaybill } from "@/lib/airlines/core";
 import { formValues, type PortalActionState } from "@/lib/forms/action-state";
 import { requirePortalUser } from "@/lib/portal-auth";
@@ -114,7 +119,10 @@ async function shipmentTrackingNumberExists(trackingNumber: string) {
       ),
     )
     .limit(1);
-  return Boolean(existing);
+  if (existing || !isBookingTrackingNumber(trackingNumber)) return Boolean(existing);
+  const [reservation] = await db.select({ id: airBookings.id }).from(airBookings)
+    .where(eq(airBookings.trackingNumber, trackingNumber)).limit(1);
+  return Boolean(reservation);
 }
 
 async function findDuplicateWarnings(input: {
@@ -390,11 +398,30 @@ function isUniqueViolation(error: unknown) {
 }
 
 export async function createGuidedShipment(
+  bookingContext: { id: string; revision: number } | null,
   _previousState: GuidedShipmentActionState,
   formData: FormData,
 ): Promise<GuidedShipmentActionState> {
   const user = await requirePortalUser();
   if (!canCreateShipments(user)) redirect("/shipments?error=forbidden");
+  const booking = bookingContext ? await findStaffBooking(bookingContext.id) : null;
+  if (bookingContext) {
+    if (booking?.status === "confirmed") {
+      redirect(`/shipments/${encodeURIComponent(booking.trackingNumber)}/created`);
+    }
+    if (!booking || booking.status !== "in_review" || booking.revision !== bookingContext.revision || !booking.originIata || !booking.destinationIata) {
+      return { formError: "The booking has changed or needs review. Return to the booking and reload it." };
+    }
+    formData.set("customerMode", "existing");
+    formData.set("customerId", String(booking.customerId));
+    formData.set("serviceType", "DTD");
+    formData.set("pieces", String(booking.pieces));
+    formData.set("trackingNumber", booking.trackingNumber);
+    formData.set("idempotencyKey", `air-booking:${booking.id}`);
+    formData.set("originIata", booking.originIata);
+    formData.set("destinationIata", booking.destinationIata);
+  }
+
   const values = formValues(formData);
   const submittedChargeLines = chargeLinesForState(formData);
   const fieldErrors: Record<string, string> = {};
@@ -455,7 +482,9 @@ export async function createGuidedShipment(
   const origin = text(formData, "origin") || mawbRouteDefaults.origin;
   const destination = text(formData, "destination") || mawbRouteDefaults.destination;
   const receiverName = text(formData, "receiverName") || mawbRouteDefaults.receiverName;
-  const receiverPhone = normalizePhone(text(formData, "receiverPhone"));
+  const receiverPhone = booking
+    ? normalizeBookingPhone(text(formData, "receiverPhone"), booking.delivery.countryCode)
+    : normalizePhone(text(formData, "receiverPhone"));
   const destinationCity = service?.doorDelivery ? text(formData, "destinationCity") || destination : destination;
   const receiverAddress = service?.doorDelivery
     ? text(formData, "receiverAddress") || mawbRouteDefaults.receiverAddress
@@ -490,6 +519,10 @@ export async function createGuidedShipment(
     fieldErrors,
   );
 
+  if (!booking && idempotencyKey.startsWith("air-booking:")) {
+    return { formError: "Reload the shipment form before submitting." };
+  }
+
   try {
     flightLegs = parseFlightLegsJson(text(formData, "flightLegsJson"));
   } catch (error) {
@@ -519,8 +552,10 @@ export async function createGuidedShipment(
   if (receiverPhone && !/^\+?\d{8,15}$/.test(receiverPhone)) {
     fieldErrors.receiverPhone = "Enter a valid phone number with 8 to 15 digits.";
   }
-  if (postalCode && !/^\d{5}$/.test(postalCode)) {
-    fieldErrors.postalCode = "Indonesian postal codes must contain 5 digits.";
+  if (!isBookingPostalCode(postalCode, booking?.delivery.countryCode ?? "ID")) {
+    fieldErrors.postalCode = booking?.delivery.countryCode && booking.delivery.countryCode !== "ID"
+      ? "Enter a valid postal code for the destination."
+      : "Indonesian postal codes must contain 5 digits.";
   }
   if (pieces !== null && !Number.isInteger(pieces)) {
     fieldErrors.pieces = "Pieces must be a positive whole number.";
@@ -625,7 +660,9 @@ export async function createGuidedShipment(
   const [existingSubmission] = await db
     .select({ trackingNumber: shipments.trackingNumber })
     .from(shipments)
-    .where(eq(shipments.idempotencyKey, idempotencyKey))
+    .where(booking
+      ? eq(shipments.airBookingId, booking.id)
+      : eq(shipments.idempotencyKey, idempotencyKey))
     .limit(1);
   if (existingSubmission) {
     redirect(`/shipments/${encodeURIComponent(existingSubmission.trackingNumber)}/created`);
@@ -670,7 +707,7 @@ export async function createGuidedShipment(
     customerReference: text(formData, "customerReference"),
     receiverName,
     receiverPhone,
-    trackingNumber: manualTracking,
+    trackingNumber: booking ? "" : manualTracking,
   });
   if (duplicateWarnings.length > 0 && text(formData, "confirmDuplicates") !== "yes") {
     return {
@@ -685,7 +722,7 @@ export async function createGuidedShipment(
 
   let trackingNumber = "";
   try {
-    trackingNumber = (
+    trackingNumber = booking?.trackingNumber ?? (
       await resolveAmbaraTrackingNumber(manualTracking, shipmentTrackingNumberExists)
     ).trackingNumber;
   } catch (error) {
@@ -717,8 +754,19 @@ export async function createGuidedShipment(
     : `Destination port: ${destination}`;
   const storedReceiverPhone = receiverPhone || "-";
   const publicEvent = buildCustomerVisibleTrackingEvent("received", serviceType);
+  const bookingDimensions = booking ? {
+    lengthCm: booking.dimensionsCm.length,
+    widthCm: booking.dimensionsCm.width,
+    heightCm: booking.dimensionsCm.height,
+    pieces: booking.pieces,
+  } : null;
+  const bookingVolumetricWeight = bookingDimensions ? String(calculateVolumetricWeightKg(bookingDimensions)) : null;
+  const shipperPhone = booking
+    ? normalizeBookingPhone(text(formData, "shipperPhone"), booking.pickup.countryCode)
+    : normalizePhone(text(formData, "shipperPhone"));
   const shipmentInsert = db.insert(shipments).values({
     id: ids.shipment_id,
+    airBookingId: booking?.id,
     cargoType,
     chargeableWeight: chargeableWeight === null ? null : String(chargeableWeight),
     commodity,
@@ -732,7 +780,7 @@ export async function createGuidedShipment(
     customerName,
     customerReference: text(formData, "customerReference") || null,
     destination,
-    destinationIata: guidedMawb?.destinationIata ?? null,
+    destinationIata: booking?.destinationIata ?? guidedMawb?.destinationIata ?? null,
     goodsDescription: text(formData, "goodsDescription") || null,
     idempotencyKey,
     internalTrackingNo: trackingNumber,
@@ -741,11 +789,11 @@ export async function createGuidedShipment(
     awbAirlinePrefix: resolvedAwb?.prefix ?? null,
     awbAirlineUnresolved: resolvedAwb?.airlineUnresolved ?? false,
     origin,
-    originIata: guidedMawb?.originIata ?? null,
+    originIata: booking?.originIata ?? guidedMawb?.originIata ?? null,
     serviceType,
     shipperAddress: text(formData, "shipperAddress") || null,
     shipperName: text(formData, "shipperName") || null,
-    shipperPhone: normalizePhone(text(formData, "shipperPhone")) || null,
+    shipperPhone: shipperPhone || null,
     status: "received",
     title,
     totalPcs: pieces,
@@ -754,6 +802,7 @@ export async function createGuidedShipment(
     updatedAt: now,
     updatedByStaff: user.id,
     weightKg: String(weightKg),
+    volumetricWeightKg: bookingVolumetricWeight,
   });
   const parcelInsert = db.insert(parcels).values({
     id: ids.parcel_id,
@@ -806,6 +855,7 @@ export async function createGuidedShipment(
     entityId: String(ids.shipment_id),
     entityType: "shipment",
     metadataJson: JSON.stringify({
+      bookingId: booking?.id,
       customerMode,
       duplicateWarningsAcknowledged: duplicateWarnings.length,
       flightLegCount: flightLegs.length,
@@ -863,6 +913,21 @@ export async function createGuidedShipment(
         updatedAt: now,
       });
       queries.unshift(customerInsert);
+    }
+    if (booking && bookingDimensions && bookingVolumetricWeight !== null) {
+      queries.unshift(db.select({
+        locked: sql<boolean>`lock_air_booking_for_conversion(${booking.id}::uuid, ${booking.revision}::integer)`,
+      }).from(airBookings).where(eq(airBookings.id, booking.id)));
+      queries.push(db.insert(shipmentPackages).values({
+        shipmentId: ids.shipment_id,
+        packageNumber: 1,
+        pieces: bookingDimensions.pieces,
+        lengthCm: String(bookingDimensions.lengthCm),
+        widthCm: String(bookingDimensions.widthCm),
+        heightCm: String(bookingDimensions.heightCm),
+        grossWeightKg: String(weightKg),
+        volumetricWeightKg: bookingVolumetricWeight,
+      }));
     }
     if (guidedMawb) {
       const currentShipmentLine = {
@@ -1021,11 +1086,20 @@ export async function createGuidedShipment(
     }
     await db.batch(queries as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
   } catch (error) {
+    if (booking) {
+      const latest = await findStaffBooking(booking.id);
+      if (latest?.status === "confirmed") redirect(`/shipments/${encodeURIComponent(booking.trackingNumber)}/created`);
+      if (latest?.revision !== booking.revision) {
+        return { formError: "This booking was updated. Return to the booking and reload it.", values };
+      }
+    }
     if (isUniqueViolation(error)) {
       const [existing] = await db
         .select({ trackingNumber: shipments.trackingNumber })
         .from(shipments)
-        .where(eq(shipments.idempotencyKey, idempotencyKey))
+        .where(booking
+      ? eq(shipments.airBookingId, booking.id)
+      : eq(shipments.idempotencyKey, idempotencyKey))
         .limit(1);
       if (existing) {
         redirect(`/shipments/${encodeURIComponent(existing.trackingNumber)}/created`);

@@ -407,6 +407,19 @@ function renderTrackingError(result, data = null, status = null) {
 }
 
 function renderTrackingResult(data) {
+  if (data.booking) {
+    const isIndonesian = location.pathname === '/id' || location.pathname.startsWith('/id/');
+    const status = data.booking.status === 'rejected'
+      ? (isIndonesian ? 'Booking ditolak' : 'Booking rejected')
+      : (isIndonesian ? 'Menunggu review' : 'Pending review');
+    const card = createEl('div', { className: 'card' });
+    card.append(
+      createEl('div', { text: data.booking.tracking_number, styles: { fontWeight: '800' } }),
+      createEl('p', { text: status, styles: { marginTop: '8px' } })
+    );
+    document.getElementById('tracking-result').replaceChildren(card);
+    return;
+  }
   const { shipment, events } = data;
   const statusColors = {
     pending: '--yellow',
@@ -570,11 +583,18 @@ document.addEventListener('DOMContentLoaded', () => {
   // Tracking form
   const trackForm = document.getElementById('track-form');
   if (trackForm) {
+    const input = document.getElementById('tracking-input');
     trackForm.addEventListener('submit', e => {
       e.preventDefault();
-      const id = document.getElementById('tracking-input')?.value?.trim();
+      const id = input?.value?.trim();
       if (id) trackShipment(id);
     });
+    const deepLink = new URLSearchParams(location.search).get('tracking')?.trim();
+    if (input && deepLink && deepLink.length <= 64) {
+      input.value = deepLink;
+      void trackShipment(deepLink);
+      trackForm.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
   }
 });
 

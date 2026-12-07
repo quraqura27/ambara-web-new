@@ -32,6 +32,10 @@ export type PublicTrackingResult = {
   events: PublicTrackingEvent[];
 };
 
+export type PublicBookingTrackingResult = {
+  booking: { tracking_number: string; status: "pending_review" | "rejected" };
+};
+
 export class PublicTrackingPayloadError extends Error {
   constructor(message = "Public tracking payload is invalid") {
     super(message);

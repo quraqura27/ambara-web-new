@@ -412,6 +412,22 @@ const migration020Constraints = Object.entries(migration020ConstraintMap).flatMa
   ([table, constraints]) => constraints.map((constraint) => [table, constraint]),
 );
 
+const migration021Objects = {
+  columns: [
+    ["shipments", "air_booking_id"],
+    ...["tracking_number", "status", "submission_key", "label_version", "revision"].map((column) => ["air_bookings", column]),
+  ],
+  tables: ["air_booking_airports", "air_bookings", "air_booking_attachments"],
+  indexes: ["shipments_air_booking_unique_idx", "shipments_normalized_tracking_idx", "shipments_normalized_internal_tracking_idx", "air_bookings_customer_id_submission_key_key"],
+  constraints: [["air_bookings", "air_bookings_tracking_number_key"], ["shipments", "shipments_air_booking_id_fkey"]],
+};
+const migration021Triggers = [
+  "air_bookings_reserve_tracking",
+  "shipments_guard_air_booking_tracking",
+  "shipments_confirm_air_booking",
+  "shipments_sync_air_booking_pieces",
+];
+
 function checksum(contents) {
   return createHash("sha256").update(contents).digest("hex");
 }
@@ -590,11 +606,29 @@ async function migrationMissingObjects(sql, name) {
     return [...missing, ...(await migration020RoleConstraintMissing(sql))];
   }
 
+  if (name.startsWith("021-")) {
+    const missing = await missingSchemaObjects(sql, migration021Objects);
+    const triggers = await sql`
+      select tgname from pg_trigger
+      where tgrelid in (to_regclass('public.shipments'), to_regclass('public.air_bookings'))
+        and not tgisinternal and tgenabled in ('O', 'A')
+    `;
+    const found = new Set(triggers.map(({ tgname }) => tgname));
+    const [conversion] = await sql`
+      select to_regprocedure('public.lock_air_booking_for_conversion(uuid, integer)') is not null as exists
+    `;
+    return [
+      ...missing,
+      ...migration021Triggers.filter((trigger) => !found.has(trigger)).map((trigger) => `trigger:${trigger}`),
+      ...(!conversion?.exists ? ["function:lock_air_booking_for_conversion"] : []),
+    ];
+  }
+
   return [];
 }
 
 function hasSchemaObjectCheck(name) {
-  return ["006-", "007-", "008-", "009-", "014-", "015-", "016-", "017-", "020-"].some((prefix) =>
+  return ["006-", "007-", "008-", "009-", "014-", "015-", "016-", "017-", "020-", "021-"].some((prefix) =>
     name.startsWith(prefix),
   );
 }

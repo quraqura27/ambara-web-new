@@ -75,10 +75,10 @@
 
 .labelPage,
 :global(.cn-label) {
-  width: 150mm !important;
-  height: 100mm !important;
-  max-width: 150mm !important;
-  max-height: 100mm !important;
+  width: 100mm !important;
+  height: 150mm !important;
+  max-width: 100mm !important;
+  max-height: 150mm !important;
   margin: 0 !important;
   padding: 3mm;
   box-sizing: border-box;
@@ -110,8 +110,8 @@
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: start;
-  gap: 2.5mm;
-  min-height: 12.2mm;
+  gap: 2mm;
+  min-height: 14mm;
   border-bottom: 0.35mm solid #111827;
   padding-bottom: 1mm;
 }
@@ -119,19 +119,20 @@
 .brandBlock {
   display: flex;
   align-items: center;
-  gap: 2.4mm;
+  gap: 2mm;
   min-width: 0;
 }
 
 .logo {
-  width: 36mm;
+  width: 26mm;
+  flex: none;
   height: auto;
   object-fit: contain;
 }
 
 .companyName {
   margin: 0;
-  font-size: 10.5pt;
+  font-size: 8.5pt;
   font-weight: 900;
   line-height: 1.05;
   text-transform: uppercase;
@@ -146,7 +147,7 @@
 
 .pieceBox {
   border: 0.35mm solid #111827;
-  min-width: 21mm;
+  min-width: 16mm;
   min-height: 11.2mm;
   padding: 1mm 1.2mm;
   text-align: center;
@@ -161,14 +162,14 @@
 
 .pieceValue {
   margin-top: 0.55mm;
-  font-size: 17pt;
+  font-size: 14pt;
   font-weight: 900;
   line-height: 1;
 }
 
 .trackingBand {
   display: grid;
-  grid-template-columns: 1fr 24mm;
+  grid-template-columns: minmax(0, 1fr) 23mm;
   gap: 2.5mm;
   margin-top: 1mm;
   min-height: 28mm;
@@ -185,7 +186,7 @@
 
 .trackingNo {
   margin-top: 0.45mm;
-  font-size: 18pt;
+  font-size: 16pt;
   font-weight: 900;
   line-height: 1;
   word-break: break-word;
@@ -193,7 +194,7 @@
 
 .barcode {
   margin-top: 1mm;
-  height: 15.5mm;
+  height: 17mm;
   overflow: hidden;
 }
 
@@ -235,14 +236,14 @@
 
 .routeGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.2mm;
   margin-top: 1mm;
 }
 
 .field {
   min-width: 0;
-  height: 8.4mm;
+  height: 10mm;
   overflow: hidden;
   border: 0.28mm solid #111827;
   padding: 0.85mm 1mm;
@@ -265,13 +266,15 @@
 
 .partyGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.4mm;
   margin-top: 1mm;
 }
 
 .partyBox {
-  height: 16mm;
+  display: flex;
+  flex-direction: column;
+  height: 25mm;
   overflow: hidden;
   border: 0.32mm solid #111827;
   padding: 1mm;
@@ -299,10 +302,15 @@
 
 .partyDetail {
   margin-top: 0.55mm;
-  font-size: 5.4pt;
+  font-size: 7pt;
   font-weight: 700;
   line-height: 1.05;
   overflow-wrap: anywhere;
+}
+
+.partyDetail:nth-last-child(2) {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .goodsGrid {
@@ -313,7 +321,7 @@
 }
 
 .terms {
-  height: 5.3mm;
+  min-height: 5.3mm;
   overflow: hidden;
   margin: 0.8mm 0 0;
   border-top: 0.25mm solid #111827;
@@ -332,7 +340,7 @@
 }
 
 @page {
-  size: 150mm 100mm;
+  size: 100mm 150mm;
   margin: 0;
 }
 
@@ -343,6 +351,17 @@
   }
 }
 
+@media screen and (max-width: 600px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+
+  .pages,
+  .previewArea {
+    padding: 4px;
+  }
+}
+
 @media print {
   :global(.no-print) {
     display: none !important;
@@ -350,8 +369,8 @@
 
   :global(html),
   :global(body) {
-    width: 150mm !important;
-    height: 100mm !important;
+    width: 100mm !important;
+    height: 150mm !important;
     margin: 0 !important;
     padding: 0 !important;
     overflow: visible !important;
@@ -384,7 +403,7 @@
   .pages,
   .previewArea {
     display: block;
-    width: 150mm !important;
+    width: 100mm !important;
     margin: 0 !important;
     padding: 0 !important;
     overflow: visible !important;
@@ -393,10 +412,10 @@
 
   .labelPage,
   :global(.cn-label) {
-    width: 150mm !important;
-    height: 100mm !important;
-    max-width: 150mm !important;
-    max-height: 100mm !important;
+    width: 100mm !important;
+    height: 150mm !important;
+    max-width: 100mm !important;
+    max-height: 150mm !important;
     margin: 0 !important;
     border: 0;
     box-shadow: none !important;

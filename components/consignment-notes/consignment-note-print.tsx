@@ -15,6 +15,8 @@ import { PrintButton } from "./print-button";
 type ConsignmentNotePrintDocumentProps = {
   labels: ConsignmentNotePieceViewModel[];
   missingTrackingNos?: string[];
+  pendingReview?: boolean;
+  labelVersion?: number;
   title: string;
 };
 
@@ -67,7 +69,7 @@ function SvgBlock({ className, svg }: { className: string; svg: string }) {
   return <div className={className} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-function ConsignmentNoteLabel({ label }: { label: ConsignmentNotePieceViewModel }) {
+function ConsignmentNoteLabel({ label, pendingReview, labelVersion }: { label: ConsignmentNotePieceViewModel; pendingReview: boolean; labelVersion: number }) {
   const barcodeSvg = generateConsignmentNoteBarcodeSvg(label.barcodeContent);
   const qrSvg = generateConsignmentNoteQrSvg(label.publicTrackingUrl);
   const shipperTitleId = `shipper-${label.trackingNo}-${label.pieceNo}`;
@@ -103,7 +105,7 @@ function ConsignmentNoteLabel({ label }: { label: ConsignmentNotePieceViewModel 
 
       <section className={styles.trackingBand}>
         <div>
-          <div className={styles.eyebrow}>CN / No. Resi</div>
+          <div className={styles.eyebrow}>CN / No. Resi{pendingReview && " · Menunggu Review / Pending Review"}</div>
           <div className={styles.trackingNo}>{label.trackingNo}</div>
           <SvgBlock className={styles.barcode} svg={barcodeSvg} />
           <div className={styles.barcodeText}>{label.barcodeContent}</div>
@@ -151,7 +153,10 @@ function ConsignmentNoteLabel({ label }: { label: ConsignmentNotePieceViewModel 
         <LabelField label="Base CN" value={label.trackingNo} />
       </section>
 
-      <p className={styles.terms}>{CONSIGNMENT_NOTE_TERMS}</p>
+      <p className={styles.terms}>
+        {pendingReview ? "Booking menunggu review Ambara. / Booking pending Ambara review." : CONSIGNMENT_NOTE_TERMS}
+        {labelVersion > 1 && ` · Label v${labelVersion}`}
+      </p>
     </article>
   );
 }
@@ -159,6 +164,8 @@ function ConsignmentNoteLabel({ label }: { label: ConsignmentNotePieceViewModel 
 export function ConsignmentNotePrintDocument({
   labels,
   missingTrackingNos = [],
+  pendingReview = false,
+  labelVersion = 1,
   title,
 }: ConsignmentNotePrintDocumentProps) {
   return (
@@ -167,7 +174,7 @@ export function ConsignmentNotePrintDocument({
         <div className={styles.toolbarTitle}>
           <h1>{title}</h1>
           <p>
-            {labels.length} label{labels.length === 1 ? "" : "s"} ready for 150 x 100 mm print.
+            {labels.length} label{labels.length === 1 ? "" : "s"} ready to print on 100 × 150 mm portrait labels.
           </p>
         </div>
         <PrintButton />
@@ -185,6 +192,8 @@ export function ConsignmentNotePrintDocument({
             <ConsignmentNoteLabel
               key={`${label.trackingNo}-${label.pieceNoPadded}-${label.totalPcsPadded}`}
               label={label}
+              pendingReview={pendingReview}
+              labelVersion={labelVersion}
             />
           ))}
         </div>

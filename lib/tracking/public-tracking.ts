@@ -3,10 +3,12 @@ import "server-only";
 import { and, asc, eq, or } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { parcels, shipments, trackingEvents } from "@/lib/db/schema";
+import { isBookingTrackingNumber } from "@/lib/bookings/core";
+import { airBookings, parcels, shipments, trackingEvents } from "@/lib/db/schema";
 import { buildCustomerVisibleTrackingEvent, normalizePublicTrackingInput } from "@/lib/tracking/public-events";
 import {
   sortTrackingEventsChronologically,
+  type PublicBookingTrackingResult,
   type PublicTrackingEvent,
   type PublicTrackingResult,
 } from "@/lib/tracking/public-tracking-payload";
@@ -69,11 +71,24 @@ function fallbackStatusEvent(input: {
 
 export async function findPublicTrackingResult(
   trackingInput: string,
-): Promise<PublicTrackingResult | null> {
+): Promise<PublicTrackingResult | PublicBookingTrackingResult | null> {
   const normalizedTrackingInput = normalizePublicTrackingInput(trackingInput);
 
   if (!normalizedTrackingInput) {
     return null;
+  }
+
+  if (isBookingTrackingNumber(normalizedTrackingInput)) {
+    const [booking] = await db.select({
+      trackingNumber: airBookings.trackingNumber,
+      status: airBookings.status,
+    }).from(airBookings).where(eq(airBookings.trackingNumber, normalizedTrackingInput)).limit(1);
+    if (booking && booking.status !== "confirmed") {
+      return { booking: {
+        tracking_number: booking.trackingNumber,
+        status: booking.status === "rejected" ? "rejected" : "pending_review",
+      } };
+    }
   }
 
   const [shipment] = await db
