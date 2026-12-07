@@ -141,10 +141,17 @@ function ConsignmentNoteLabel({ label, pendingReview, labelVersion }: { label: C
         />
       </section>
 
-      <section className={styles.goodsGrid}>
+      <section className={`${styles.goodsGrid} ${styles.cargoGrid}`}>
         <LabelField label="Goods / Barang" value={label.goodsDescription} />
-        <LabelField label="Commodity / Komoditas" value={label.commodity} />
-        <LabelField label="Chg Wt / Berat Tagih" value={label.chargeableWeight ? `${label.chargeableWeight} kg` : null} />
+        {label.commodity && label.commodity !== label.goodsDescription && (
+          <LabelField label="Commodity / Komoditas" value={label.commodity} />
+        )}
+        {(label.grossWeight || !label.chargeableWeight) && (
+          <LabelField label="Gross Wt / Berat Kotor" value={label.grossWeight ? `${label.grossWeight} kg` : null} />
+        )}
+        {label.chargeableWeight && (
+          <LabelField label="Chg Wt / Berat Tagih" value={`${label.chargeableWeight} kg`} />
+        )}
       </section>
 
       <section className={styles.goodsGrid}>

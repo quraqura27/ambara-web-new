@@ -29,6 +29,7 @@ export const consignmentNoteShipmentFields = {
   goodsDescription: shipments.goodsDescription,
   commodity: shipments.commodity,
   totalPcs: shipments.totalPcs,
+  weightKg: shipments.weightKg,
   chargeableWeight: shipments.chargeableWeight,
   createdAt: shipments.createdAt,
 };
