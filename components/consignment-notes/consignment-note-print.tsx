@@ -1,5 +1,7 @@
 import Image from "next/image";
 
+import { bookingStatusLabels, type BookingStatus } from "@/lib/bookings/core";
+
 import {
   generateConsignmentNoteBarcodeSvg,
   generateConsignmentNoteQrSvg,
@@ -15,7 +17,7 @@ import { PrintButton } from "./print-button";
 type ConsignmentNotePrintDocumentProps = {
   labels: ConsignmentNotePieceViewModel[];
   missingTrackingNos?: string[];
-  pendingReview?: boolean;
+  bookingStatus?: BookingStatus;
   labelVersion?: number;
   title: string;
 };
@@ -69,7 +71,11 @@ function SvgBlock({ className, svg }: { className: string; svg: string }) {
   return <div className={className} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-function ConsignmentNoteLabel({ label, pendingReview, labelVersion }: { label: ConsignmentNotePieceViewModel; pendingReview: boolean; labelVersion: number }) {
+function ConsignmentNoteLabel({ label, reviewLabel, labelVersion }: {
+  label: ConsignmentNotePieceViewModel;
+  reviewLabel: string | null;
+  labelVersion: number;
+}) {
   const barcodeSvg = generateConsignmentNoteBarcodeSvg(label.barcodeContent);
   const qrSvg = generateConsignmentNoteQrSvg(label.publicTrackingUrl);
   const shipperTitleId = `shipper-${label.trackingNo}-${label.pieceNo}`;
@@ -105,7 +111,7 @@ function ConsignmentNoteLabel({ label, pendingReview, labelVersion }: { label: C
 
       <section className={styles.trackingBand}>
         <div>
-          <div className={styles.eyebrow}>CN / No. Resi{pendingReview && " · Menunggu Review / Pending Review"}</div>
+          <div className={styles.eyebrow}>CN / No. Resi{reviewLabel && ` · ${reviewLabel}`}</div>
           <div className={styles.trackingNo}>{label.trackingNo}</div>
           <SvgBlock className={styles.barcode} svg={barcodeSvg} />
           <div className={styles.barcodeText}>{label.barcodeContent}</div>
@@ -161,7 +167,7 @@ function ConsignmentNoteLabel({ label, pendingReview, labelVersion }: { label: C
       </section>
 
       <p className={styles.terms}>
-        {pendingReview ? "Booking menunggu review Ambara. / Booking pending Ambara review." : CONSIGNMENT_NOTE_TERMS}
+        {reviewLabel ? "Konfirmasi pengiriman oleh Ambara menyusul. / Shipment confirmation by Ambara is pending." : CONSIGNMENT_NOTE_TERMS}
         {labelVersion > 1 && ` · Label v${labelVersion}`}
       </p>
     </article>
@@ -171,10 +177,14 @@ function ConsignmentNoteLabel({ label, pendingReview, labelVersion }: { label: C
 export function ConsignmentNotePrintDocument({
   labels,
   missingTrackingNos = [],
-  pendingReview = false,
+  bookingStatus,
   labelVersion = 1,
   title,
 }: ConsignmentNotePrintDocumentProps) {
+  const reviewLabel = bookingStatus === "submitted" || bookingStatus === "in_review"
+    ? `${bookingStatusLabels.id[bookingStatus]} / ${bookingStatusLabels.en[bookingStatus]}`
+    : null;
+
   return (
     <div className={styles.printShell}>
       <div className={styles.toolbar}>
@@ -199,7 +209,7 @@ export function ConsignmentNotePrintDocument({
             <ConsignmentNoteLabel
               key={`${label.trackingNo}-${label.pieceNoPadded}-${label.totalPcsPadded}`}
               label={label}
-              pendingReview={pendingReview}
+              reviewLabel={reviewLabel}
               labelVersion={labelVersion}
             />
           ))}

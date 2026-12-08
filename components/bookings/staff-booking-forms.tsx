@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { reviewAirBooking, saveBookingAirport } from "@/actions/bookings";
@@ -8,8 +9,9 @@ import { maxBookingPieces } from "@/lib/bookings/core";
 
 import { bookingButtonClass, bookingInputClass, bookingLinkClass, bookingPanelClass } from "./styles";
 
-export function BookingReviewForm({ booking }: {
+export function BookingReviewForm({ booking, shipmentHref }: {
   booking: Pick<AirBooking, "id" | "revision" | "originIata" | "destinationIata" | "pieces" | "internalNote">;
+  shipmentHref?: string;
 }) {
   const [state, action, pending] = useActionState(reviewAirBooking.bind(null, booking.id), {});
   return (
@@ -22,14 +24,24 @@ export function BookingReviewForm({ booking }: {
         <label className="grid gap-2 text-sm">Pieces <input className={bookingInputClass} defaultValue={booking.pieces} min={1} max={maxBookingPieces} name="pieces" type="number" required /></label>
       </div>
       <label className="grid gap-2 text-sm">Internal note <textarea className={bookingInputClass} defaultValue={booking.internalNote ?? ""} maxLength={2000} name="internalNote" rows={2} /></label>
-      <button className={bookingButtonClass} disabled={pending} name="intent" type="submit" value="review">Save review</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className={shipmentHref ? bookingLinkClass : bookingButtonClass} disabled={pending} name="intent" type="submit" value="review">
+          {pending ? "Saving…" : "Save review"}
+        </button>
+        {shipmentHref && !pending && (
+          <Link className={bookingButtonClass} href={shipmentHref}>Continue to shipment</Link>
+        )}
+      </div>
+      {!shipmentHref && (
+        <p className="text-sm text-slate-400">Save the review with both airport codes to continue to the shipment form.</p>
+      )}
+      {state.success && <p className="text-sm text-emerald-300" role="status">{state.success}</p>}
       <details className="border-t border-slate-800 pt-3">
         <summary className="cursor-pointer text-sm text-rose-200">Reject booking</summary>
         <label className="my-3 grid gap-2 text-sm">Reason visible to the client <textarea className={bookingInputClass} maxLength={500} name="rejectionReason" rows={2} /></label>
         <button className={bookingLinkClass} disabled={pending} formNoValidate name="intent" type="submit" value="reject">Reject booking</button>
       </details>
       {state.error && <p className="text-sm text-rose-300" role="alert">{state.error}</p>}
-      {state.success && <p className="text-sm text-emerald-300" role="status">{state.success}</p>}
     </form>
   );
 }

@@ -86,7 +86,7 @@ export async function findPublicTrackingResult(
     if (booking && booking.status !== "confirmed") {
       return { booking: {
         tracking_number: booking.trackingNumber,
-        status: booking.status === "rejected" ? "rejected" : "pending_review",
+        status: booking.status === "submitted" ? "pending_review" : booking.status,
       } };
     }
   }

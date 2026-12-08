@@ -409,9 +409,10 @@ function renderTrackingError(result, data = null, status = null) {
 function renderTrackingResult(data) {
   if (data.booking) {
     const isIndonesian = location.pathname === '/id' || location.pathname.startsWith('/id/');
-    const status = data.booking.status === 'rejected'
-      ? (isIndonesian ? 'Booking ditolak' : 'Booking rejected')
-      : (isIndonesian ? 'Menunggu review' : 'Pending review');
+    const labels = isIndonesian
+      ? { pending_review: 'Menunggu Review', in_review: 'Dalam Review', rejected: 'Ditolak' }
+      : { pending_review: 'Pending Review', in_review: 'In Review', rejected: 'Rejected' };
+    const status = labels[data.booking.status] || labels.pending_review;
     const card = createEl('div', { className: 'card' });
     card.append(
       createEl('div', { text: data.booking.tracking_number, styles: { fontWeight: '800' } }),

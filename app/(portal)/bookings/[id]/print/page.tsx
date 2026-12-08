@@ -10,5 +10,5 @@ export default async function StaffBookingPrint({ params }: { params: Promise<{ 
   const labels = booking && await getBookingPrintLabels(booking);
   if (!booking || !labels) notFound();
   return <ConsignmentNotePrintDocument labelVersion={booking.labelVersion} labels={labels}
-    pendingReview={booking.status !== "confirmed"} title={`Consignment Note ${booking.trackingNumber}`} />;
+    bookingStatus={booking.status} title={`Consignment Note ${booking.trackingNumber}`} />;
 }

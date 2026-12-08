@@ -234,6 +234,8 @@ async function initPortal() {
   document.getElementById('client-company').textContent = clientData?.company || clientData?.country || '';
   document.getElementById('client-id-badge').textContent = clientData?.customer_id || '';
   loadClientShipments();
+  const shipmentId = Number(new URLSearchParams(location.search).get("shipment"));
+  if (Number.isSafeInteger(shipmentId) && shipmentId > 0) void viewDetail(shipmentId);
 }
 
 async function loadClientShipments() {

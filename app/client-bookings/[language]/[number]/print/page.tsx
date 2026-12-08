@@ -16,7 +16,7 @@ export default async function ClientBookingPrint({ params }: { params: Promise<{
     <ConsignmentNotePrintDocument
       labels={labels}
       title={`Consignment Note ${booking.trackingNumber}`}
-      pendingReview={booking.status !== "confirmed"}
+      bookingStatus={booking.status}
       labelVersion={booking.labelVersion}
     />
   );
