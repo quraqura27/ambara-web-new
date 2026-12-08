@@ -33,7 +33,7 @@ export type PublicTrackingResult = {
 };
 
 export type PublicBookingTrackingResult = {
-  booking: { tracking_number: string; status: "pending_review" | "rejected" };
+  booking: { tracking_number: string; status: "pending_review" | "in_review" | "rejected" };
 };
 
 export class PublicTrackingPayloadError extends Error {

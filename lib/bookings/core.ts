@@ -74,8 +74,8 @@ export function isDomesticBooking(pickup: BookingAddress, delivery: BookingAddre
 }
 
 export const bookingStatusLabels = {
-  en: { submitted: "Submitted", in_review: "In review", confirmed: "Confirmed", rejected: "Rejected" },
-  id: { submitted: "Diajukan", in_review: "Dalam review", confirmed: "Terkonfirmasi", rejected: "Ditolak" },
+  en: { submitted: "Pending Review", in_review: "In Review", confirmed: "Confirmed", rejected: "Rejected" },
+  id: { submitted: "Menunggu Review", in_review: "Dalam Review", confirmed: "Terkonfirmasi", rejected: "Ditolak" },
 };
 
 export const bookingCargoLabels = {

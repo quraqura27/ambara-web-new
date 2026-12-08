@@ -47,6 +47,13 @@ export async function findClientBooking(number: string, customerId: number) {
   return booking ?? null;
 }
 
+export async function findClientBookingShipmentId(booking: AirBooking) {
+  if (booking.status !== "confirmed") return null;
+  const [shipment] = await db.select({ id: shipments.id }).from(shipments)
+    .where(and(eq(shipments.airBookingId, booking.id), eq(shipments.customerId, booking.customerId))).limit(1);
+  return shipment?.id ?? null;
+}
+
 export async function findStaffBooking(id: string) {
   if (!isBookingUuid(id)) return null;
   const [booking] = await db.select().from(airBookings).where(eq(airBookings.id, id)).limit(1);

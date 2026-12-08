@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   directoryCities,
   directoryPostalCodes,
+  directoryProvinceAliases,
   searchAddressText,
   type AddressDirectory,
   type DirectoryOption,
@@ -44,7 +45,7 @@ function fetchDirectory(country: string) {
 }
 
 type AddressPart = { id: string; name: string };
-type Suggestion = AddressPart & { detail?: string };
+type Suggestion = AddressPart & { detail?: string; aliases?: string[] };
 const emptyPart: AddressPart = { id: "", name: "" };
 
 function AddressSuggestion({
@@ -71,11 +72,11 @@ function AddressSuggestion({
     const first: Suggestion[] = [];
     const other: Suggestion[] = [];
     for (const option of options) {
-      const text = searchAddressText(option.name);
-      if (text.startsWith(query)) {
+      const names = [option.name, ...(option.aliases ?? [])].map(searchAddressText);
+      if (names.some((name) => name.startsWith(query))) {
         first.push(option);
         if (first.length === 8) break;
-      } else if (other.length < 8 && text.includes(query)) {
+      } else if (other.length < 8 && names.some((name) => name.includes(query))) {
         other.push(option);
       }
     }
@@ -98,7 +99,9 @@ function AddressSuggestion({
       if (!event.currentTarget.contains(event.relatedTarget)) {
         if (!value.id && value.name.trim() && allowExactMatch.current) {
           const query = searchAddressText(value.name);
-          const exact = options.filter((option) => searchAddressText(option.name) === query);
+          const exact = options.filter((option) =>
+            [option.name, ...(option.aliases ?? [])].some((name) => searchAddressText(name) === query),
+          );
           if (exact.length === 1) onChange({ id: exact[0].id, name: exact[0].name });
         }
         setOpen(false);
@@ -197,7 +200,9 @@ export function BookingAddressFields({ part, language, countries, errors }: {
   }, [country]);
 
   const directory = loaded?.country === country ? loaded.directory : null;
-  const provinceOptions = useMemo(() => suggestions(directory?.provinces ?? []), [directory]);
+  const provinceOptions = useMemo(() => (directory?.provinces ?? []).map(([id, name]) => ({
+    id, name, aliases: directoryProvinceAliases(country, id),
+  })), [country, directory]);
   const cityOptions = useMemo(() => {
     const provinceNames = new Map(provinceOptions.map(({ id, name }) => [id, name]));
     return directoryCities(directory, province.id, province.name).map(([id, provinceId, name]) => ({

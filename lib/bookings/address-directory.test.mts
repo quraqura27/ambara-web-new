@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { directoryCities, directoryPostalCodes, normalizeDirectoryAddress, searchAddressText, type AddressDirectory } from "./address-directory.ts";
+import { directoryCities, directoryPostalCodes, directoryProvinceAliases, normalizeDirectoryAddress, searchAddressText, type AddressDirectory } from "./address-directory.ts";
 import { bookingAddressText, bookingAirportCityKeys, bookingCountryOptions, type BookingAddress } from "./core.ts";
 
 function directory(country: string) {
@@ -21,6 +21,8 @@ test("the snapshot covers every supported country code", () => {
   assert.ok(directory("MY").cities.some(([, , name]) => name === "Kuala Lumpur"));
   assert.ok(directory("GB").cities.some(([, , name]) => name === "London"));
   assert.equal(searchAddressText("  São  Paulo  "), "sao paulo");
+  assert.deepEqual(directoryProvinceAliases("ID", "31"), ["DKI Jakarta", "DKI"]);
+  assert.deepEqual(directoryProvinceAliases("MY", "31"), []);
 });
 
 test("Indonesian addresses have filtered cities, districts and postal data", () => {

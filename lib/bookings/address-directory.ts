@@ -15,6 +15,10 @@ export function searchAddressText(value: string) {
   return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
+export function directoryProvinceAliases(countryCode: string, provinceId: string): string[] {
+  return countryCode === "ID" && provinceId === "31" ? ["DKI Jakarta", "DKI"] : [];
+}
+
 export function directoryCities(directory: AddressDirectory | null, provinceId: string, province: string) {
   if (!directory) return [];
   if (provinceId) {

@@ -23,7 +23,6 @@ export default async function StaffBookingDetail({ params }: { params: Promise<{
           <BookingBadge status={booking.status} />
         </div>
         <div className="flex flex-wrap gap-2">
-          {canConvert && <Link className={bookingButtonClass} href={`/shipments/new?booking=${booking.id}`}>Create shipment</Link>}
           {booking.status === "confirmed" && <Link className={bookingButtonClass} href={`/shipments/${booking.trackingNumber}`}>Open shipment</Link>}
           {booking.status !== "rejected" && <Link className={bookingLinkClass} href={`/bookings/${booking.id}/print`}>Print CN</Link>}
         </div>
@@ -31,13 +30,13 @@ export default async function StaffBookingDetail({ params }: { params: Promise<{
       <BookingFacts booking={booking} />
       <BookingFiles files={files} staff />
       {editable && (
-        <>
-          {!canConvert && <p className="text-sm text-slate-400">Save the review with both airport codes to open the shipment form.</p>}
-          <BookingReviewForm booking={{
+        <BookingReviewForm
+          booking={{
             id: booking.id, revision: booking.revision, originIata: booking.originIata,
             destinationIata: booking.destinationIata, pieces: booking.pieces, internalNote: booking.internalNote,
-          }} />
-        </>
+          }}
+          shipmentHref={canConvert ? `/shipments/new?booking=${booking.id}` : undefined}
+        />
       )}
       {!editable && (booking.internalNote || booking.rejectionReason) && (
         <section className={`${bookingPanelClass} space-y-2 text-sm`}>
