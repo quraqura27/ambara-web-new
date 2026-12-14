@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { activeBookingsQuery } from "@/lib/departure-board/bookings";
 import { toBoardFlight, type BoardRow } from "@/lib/departure-board/model";
 
 export const dynamic = "force-dynamic";
@@ -21,36 +22,33 @@ export async function GET(request: Request) {
   try {
     const previewMawb = process.env.AMBARA_WIDGET_MAWB?.trim();
     const rows = await db.execute<BoardRow>(sql`
-      SELECT m.mawb_number AS mawb, m.flight_number, m.carrier_code, m.flight_date::text,
-        m.origin_iata AS origin, CASE WHEN m.routing_to_1 ~ '^[A-Z]{3}$' THEN m.routing_to_1 ELSE m.destination_iata END AS destination,
-        m.chargeable_weight, m.pieces, latest.outcome, successful.departures,
+      SELECT booking.*, latest.outcome, successful.departures,
         successful.schedules, successful.checked_at::text AS synced_at
-      FROM mawb_documents m
+      FROM (${sql.raw(activeBookingsQuery)}) booking
       LEFT JOIN LATERAL (
         SELECT outcome FROM airline_tracking_checks
-        WHERE mawb = m.awb_prefix || '-' || m.awb_serial
+        WHERE mawb = regexp_replace(booking.mawb, '^([0-9]{3})[- ]?([0-9]{8})$', '\\1-\\2')
         ORDER BY checked_at DESC, id DESC LIMIT 1
       ) latest ON true
       LEFT JOIN LATERAL (
         SELECT departures, schedules, checked_at FROM airline_tracking_checks
-        WHERE mawb = m.awb_prefix || '-' || m.awb_serial AND outcome = 'ok'
+        WHERE mawb = regexp_replace(booking.mawb, '^([0-9]{3})[- ]?([0-9]{8})$', '\\1-\\2') AND outcome = 'ok'
         ORDER BY checked_at DESC, id DESC LIMIT 1
       ) successful ON true
-      WHERE m.flight_number IS NOT NULL
-        ${previewMawb
-          ? sql`AND m.mawb_number = ${previewMawb}`
-          : sql`AND m.flight_date BETWEEN current_date - 1 AND current_date + 7`}
-        AND EXISTS (
-          SELECT 1 FROM mawb_shipment_links l JOIN shipments s ON s.id = l.shipment_id
-          WHERE l.mawb_document_id = m.id AND s.voided_at IS NULL
-            AND s.status NOT IN ('delivered', 'cancelled')
-        )
-      ORDER BY m.flight_date, m.id DESC
+      ${previewMawb ? sql`WHERE booking.mawb = ${previewMawb}` : sql.empty()}
+      ORDER BY booking.shipment_updated_at DESC NULLS LAST, booking.shipment_id DESC
     `);
     const now = Date.now();
-    const flights = rows.rows.map((row) => toBoardFlight(row, now)).filter((flight) => flight !== null);
+    const day = 86_400_000;
+    const start = new Date(now - day).toISOString().slice(0, 10);
+    const end = new Date(now + 7 * day).toISOString().slice(0, 10);
+    const flights = rows.rows
+      .map((row) => toBoardFlight(row, now))
+      .filter((flight) => flight !== null)
+      .filter((flight) => previewMawb || !flight.date || (flight.date >= start && flight.date <= end));
+    const sortTime = (flight: (typeof flights)[number]) => flight.scheduledAt ?? (flight.date ? flight.date + "T23:59:59Z" : "");
     flights.sort((left, right) => Number(left.status === "Cargo departed") - Number(right.status === "Cargo departed")
-      || (left.scheduledAt ?? left.date + "T23:59:59Z").localeCompare(right.scheduledAt ?? right.date + "T23:59:59Z"));
+      || Number(!left.date) - Number(!right.date) || sortTime(left).localeCompare(sortTime(right)));
     const lastSuccessfulSync = flights.map((flight) => flight.syncedAt).filter(Boolean).sort().at(-1) ?? null;
     return Response.json({ flights: flights.slice(0, 10), lastSuccessfulSync }, { headers });
   } catch {

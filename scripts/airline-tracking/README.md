@@ -1,8 +1,10 @@
 # Airline departure tracking
 
-The worker reads Ambara's existing shipment and MAWB document records. It uses
-the linked document's flight number, flight date, origin and piece count to
-confirm cargo departure. An invalid MAWB or missing booking detail is excluded.
+The worker reads Ambara's active shipment records and their first flight legs.
+A linked MAWB document can supply missing booking fields. When the booked date
+is unavailable, a unique carrier date for the same flight and origin can be
+used if it is consistent with the shipment creation date. Invalid MAWBs are
+excluded from provider lookups.
 Qatar Cargo uses its public tracking form, SriLankan (603) uses iCargo, and
 MASkargo uses its public shipment tracking page.
 

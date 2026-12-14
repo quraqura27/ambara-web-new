@@ -4,20 +4,13 @@ import { promisify } from "node:util";
 import { Pool, type PoolClient } from "@neondatabase/serverless";
 import { resolveAirWaybill } from "../../lib/airlines/core.ts";
 import { getRuntimeDatabaseUrl } from "../../lib/db/env.ts";
-import { extractDepartures, extractSchedules, flightKey, reconcile } from "./observations.ts";
+import { extractDepartures, extractSchedules, reconcile } from "./observations.ts";
+
+import { activeBookingsQuery, bookedFlight, resolveFlightDate, type ActiveBooking } from "../../lib/departure-board/bookings.ts";
 
 const carriers = new Set(["157", "603", "232"]);
 const adapter = fileURLToPath(new URL("./providers.py", import.meta.url));
 const execute = promisify(execFile);
-
-type Candidate = {
-  air_waybill: string;
-  flight_number: string | null;
-  carrier_code: string | null;
-  flight_date: string | null;
-  origin_iata: string | null;
-  pieces: number | null;
-};
 
 async function inTransaction(pool: Pool, work: (client: PoolClient) => Promise<void>) {
   const client = await pool.connect();
@@ -40,28 +33,15 @@ async function main() {
   if (!Number.isInteger(interval) || interval < 10) throw new Error("Invalid tracking interval.");
   const pool = new Pool({ connectionString: getRuntimeDatabaseUrl(), max: 1, connectionTimeoutMillis: 15000 });
   try {
-    const { rows } = await pool.query<Candidate>(`
-      SELECT DISTINCT COALESCE(m.mawb_number, s.mawb) AS air_waybill,
-        m.flight_number, m.carrier_code, m.flight_date::text, COALESCE(m.origin_iata, s.origin_iata) AS origin_iata,
-        m.pieces
-      FROM shipments s
-      LEFT JOIN mawb_shipment_links l ON l.shipment_id = s.id
-      LEFT JOIN mawb_documents m ON m.id = l.mawb_document_id
-        AND (NULLIF(btrim(s.mawb), '') IS NULL
-          OR regexp_replace(m.mawb_number, '[[:space:]-]', '', 'g') =
-             regexp_replace(s.mawb, '[[:space:]-]', '', 'g'))
-      WHERE s.voided_at IS NULL AND s.status NOT IN ('cancelled', 'delivered')
-        AND NULLIF(btrim(COALESCE(m.mawb_number, s.mawb)), '') IS NOT NULL
-      ORDER BY 1, 2, 3, 4, 5, 6
-    `);
-    const groups = new Map<string, Array<Candidate & { flight: string }>>();
+    const { rows } = await pool.query<ActiveBooking>(activeBookingsQuery);
+    const groups = new Map<string, Array<{ flight: string; date: string | null; airport: string | null; pieces: number | null; createdDate: string | null }>>();
     for (const row of rows) {
       try {
-        const awb = resolveAirWaybill(row.air_waybill);
-        const number = row.flight_number?.trim() ?? "";
-        const flight = flightKey(/^\d{1,4}[A-Z]?$/.test(number) ? (row.carrier_code ?? "") + number : number);
-        if ((!only || awb.canonicalNumber === only) && carriers.has(awb.prefix) && flight && row.flight_date && row.origin_iata && row.pieces) {
-          groups.set(awb.canonicalNumber, [...(groups.get(awb.canonicalNumber) ?? []), { ...row, flight }]);
+        const awb = resolveAirWaybill(row.mawb);
+        const { flight, date } = bookedFlight(row);
+        if ((!only || awb.canonicalNumber === only) && carriers.has(awb.prefix) && flight) {
+          const booking = { flight, date, airport: row.origin_iata, pieces: row.pieces, createdDate: row.shipment_created_date };
+          groups.set(awb.canonicalNumber, [...(groups.get(awb.canonicalNumber) ?? []), booking]);
         }
       } catch {
         // Invalid legacy AWBs cannot be submitted to provider forms.
@@ -72,10 +52,11 @@ async function main() {
 
     for (const [mawb, bookings] of groups) {
       const prefix = mawb.slice(0, 3);
-      const assess = (events: ReturnType<typeof extractDepartures>) => bookings.map((booking) => reconcile(events, {
-        flight: booking.flight, date: booking.flight_date,
-        airport: booking.origin_iata, pieces: booking.pieces,
-      }));
+      const assess = (events: ReturnType<typeof extractDepartures>, schedules: ReturnType<typeof extractSchedules>) =>
+        bookings.map((booking) => reconcile(events, {
+          flight: booking.flight, date: resolveFlightDate(booking, [...events, ...schedules]),
+          airport: booking.airport, pieces: booking.pieces,
+        }));
       await inTransaction(pool, async (transaction) => {
         const { rows: [lock] } = await transaction.query("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS acquired", ["ambara-tracking-" + prefix]);
         if (!lock.acquired) return;
@@ -86,11 +67,11 @@ async function main() {
         `, [prefix]);
         if (paused) return;
         const { rows: [last] } = await transaction.query(`
-          SELECT outcome, departures, checked_at > now() - make_interval(mins => $1::integer) AS fresh
+          SELECT outcome, departures, schedules, checked_at > now() - make_interval(mins => $1::integer) AS fresh
           FROM airline_tracking_checks WHERE mawb = $2
           ORDER BY checked_at DESC, id DESC LIMIT 1
         `, [interval, mawb]);
-        if (last?.fresh || (last?.outcome === "ok" && assess(last.departures).every((result) => result.departureConfirmed))) return;
+        if (last?.fresh || (last?.outcome === "ok" && assess(last.departures, last.schedules).every((result) => result.departureConfirmed))) return;
         let outcome = "unavailable";
         let retrySeconds = 7200;
         let departures: ReturnType<typeof extractDepartures> = [];
@@ -120,7 +101,7 @@ async function main() {
           VALUES ($1, $2, $3::jsonb, $4::jsonb,
             CASE WHEN $2 <> 'ok' THEN now() + make_interval(secs => $5::double precision) END)
         `, [mawb, outcome, JSON.stringify(departures), JSON.stringify(schedules), retrySeconds]);
-        console.log(JSON.stringify({ mawb, outcome, stale: outcome !== "ok", bookings: assess(departures) }));
+        console.log(JSON.stringify({ mawb, outcome, stale: outcome !== "ok", bookings: assess(departures, schedules) }));
       });
     }
   } finally {

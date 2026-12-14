@@ -101,6 +101,7 @@ function label(parent, value, size, color, bold = false) {
 }
 
 function dateLabel(date) {
+  if (!date) return "Date TBD";
   const month = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][Number(date.slice(5, 7)) - 1];
   return month ? date.slice(8, 10) + " " + month : date;
 }

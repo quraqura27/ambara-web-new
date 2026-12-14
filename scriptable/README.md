@@ -33,7 +33,7 @@ departure board fields. A preview can set `AMBARA_WIDGET_MAWB` to show one
 staging waybill. The token grants access to the shared operations board
 and should only be distributed to staff authorized to view it.
 
-The feed uses the booking's first routed airport as the destination when the
-MAWB contains an intermediate stop. Countdown conversion covers CGK, DPS,
+The feed uses the shipment's recorded origin and destination. A shipment with
+a flight number and no verified date can appear as Date TBD. Countdown conversion covers CGK, DPS,
 KUL, CMB, DEL, DOH and BGW. Other origins can show the carrier's local time
 without converting it into a countdown.
