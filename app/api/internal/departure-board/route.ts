@@ -37,8 +37,9 @@ export async function GET(request: Request) {
         ORDER BY checked_at DESC, id DESC LIMIT 1
       ) successful ON true
       WHERE m.flight_number IS NOT NULL
-        ${previewMawb ? sql`AND m.mawb_number = ${previewMawb}` : sql.empty()}
-        AND m.flight_date BETWEEN current_date - 1 AND current_date + 7
+        ${previewMawb
+          ? sql`AND m.mawb_number = ${previewMawb}`
+          : sql`AND m.flight_date BETWEEN current_date - 1 AND current_date + 7`}
         AND EXISTS (
           SELECT 1 FROM mawb_shipment_links l JOIN shipments s ON s.id = l.shipment_id
           WHERE l.mawb_document_id = m.id AND s.voided_at IS NULL
